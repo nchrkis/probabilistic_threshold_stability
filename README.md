@@ -1,30 +1,36 @@
 # KL-based Diagnostics for Threshold Stability
 
-This repository contains the code, processed data, and supplementary figures used for the computational study in the manuscript:
+This repository contains the code, processed data and supplementary figures for the computational study in the manuscript:
 
 **Exact Kullback–Leibler Boundaries for Threshold-Decision Stability in Probabilistic Classifiers**  
-*Submitted to: Mathematics*
+*Submitted to: Mathematics (MDPI)*
 
-The analysis demonstrates how KL-based diagnostics can be computed from standard probabilistic classifier outputs to measure threshold instability across multiple domains, models, and operating points. 
-
-The study evaluates four probabilistic classifiers (Logistic Regression, Random Forest, XGBoost, and a one-hidden-layer Artificial Neural Network) across five public binary classification datasets.
+The analysis shows how KL-based diagnostics can be computed from standard probabilistic classifier outputs to measure threshold instability across domains, models and operating points. Four probabilistic classifiers (logistic regression, random forest, XGBoost and a one-hidden-layer artificial neural network) are evaluated on five public binary classification datasets.
 
 ## Overview
 
-The script `generate_multidomain_stability_figures.py` runs a progressive Monte Carlo repeated-holdout experiment. For each repeated split, models are trained on nested training prefixes and evaluated on a fixed validation set. 
+The script `generate_multidomain_stability_figures.py` runs a progressive repeated-holdout experiment. In each of 20 repetitions, models are trained on nested training prefixes and evaluated on a fixed validation set (30% of the data). Step-to-step changes in predicted probabilities are converted into Bernoulli KL quantities. For a previous probability $p_{\mathrm{prev}}$, a new probability $p_{\mathrm{curr}}$ and a threshold $\tau$:
 
-Step-to-step changes in predicted probabilities are converted into Bernoulli KL displacement quantities. For a reference probability $p_{\mathrm{prev}}$ and a new probability $p_{\mathrm{curr}}$ under a threshold $\tau$, the key diagnostic quantities are:
+1. **Stepwise KL displacement:** $D_{\mathrm{step}} = D_{\mathrm{KL}}(\mathrm{Bern}(p_{\mathrm{curr}}) \parallel \mathrm{Bern}(p_{\mathrm{prev}}))$
+2. **Exact threshold boundary:** $C_{\mathrm{exact}} = D_{\mathrm{KL}}(\mathrm{Bern}(\tau) \parallel \mathrm{Bern}(p_{\mathrm{prev}}))$
+3. **Pinsker certificate:** $C_{\mathrm{Pinsker}} = 2|p_{\mathrm{prev}} - \tau|^2$ (`c_pinsker` in the code)
 
-1. **Stepwise KL displacement**: $D_{\mathrm{step}} = D_{\mathrm{KL}}((p_{\mathrm{curr}}) \parallel (p_{\mathrm{prev}}))$
-2. **Exact threshold boundary**: $C_{\mathrm{exact}} = D_{\mathrm{KL}}((\tau) \parallel (p_{\mathrm{prev}}))$
-3. **Pinsker certificate**: $C_{\mathrm{Pinsker}} = 2|p_{\mathrm{prev}} - \tau|^2$ (labeled as `c_pinsker` in the code)
-
-If a threshold decision flips between successive training sizes, the exact mathematical boundary implies that the displacement must exceed the exact boundary (and by extension, the conservative Pinsker certificate):
+If a threshold decision flips between successive training sizes, the exact boundary implies
 
 $D_{\mathrm{step}} \ge C_{\mathrm{exact}} \ge C_{\mathrm{Pinsker}}$
 
-*Note: The empirical quantities in this repository measure predictive-distribution displacement between successive fitted classifiers. They should not be interpreted as formal Bayesian posterior-to-prior information gain.*
+*Note: these quantities measure the displacement between the predictive distributions of successive fitted classifiers.*
 
+In addition to the main experiment, the same script produces all additional analyses reported in the revised manuscript:
+
+- repetition-level dispersion and 95% intervals of flip incidence, counts of comparisons and flips, and incidence at the final transition;
+- corrective versus error-introducing flips;
+- boundary-coincident flips and sensitivity of the median exact-boundary ratio to the regularisation constant;
+- comparison with margin-based quantities (absolute shift, margin-normalised shift $t$, factor $\Phi$);
+- accuracy of the local limit of the exact/Pinsker ratio and the share of flips inside the 5% range;
+- ANN training diagnostics and the ANN refitted without early stopping;
+- a training-only Platt (sigmoid) calibration analysis;
+- predictive performance and flip incidence by training size (Figure 9).
 
 ## Repository Contents
 
@@ -32,7 +38,8 @@ $D_{\mathrm{step}} \ge C_{\mathrm{exact}} \ge C_{\mathrm{Pinsker}}$
 .
 ├── LICENSE-CODE
 ├── LICENSE-DATA
-├── README.md 
+├── README.md
+├── requirements.txt
 ├── Supplementary_Information.pdf
 ├── generate_multidomain_stability_figures.py
 ├── pdac.csv
@@ -41,93 +48,138 @@ $D_{\mathrm{step}} \ge C_{\mathrm{exact}} \ge C_{\mathrm{Pinsker}}$
 ├── machine_failure.csv
 └── banknotes.csv
 ```
-### What is included: ###
 
-- Processed Data: The .csv files contain the processed datasets ready for analysis.
-- Python script
-- Supplementary File: Supplementary_Information.pdf is a compiled document containing all the extra graphs (threshold-certificate scatter plots and final ROC -curves for every dataset-model combination) that are generated by the script but excluded from the main manuscript for brevity.
+### What is included
 
-### What is NOT included: ###
+- **Processed data:** the CSV files contain the processed datasets ready for analysis (header row; the final column is the binary target).
+- **Python script:** `generate_multidomain_stability_figures.py` reproduces all experiments, tables and figures of the article.
+- **requirements.txt:** the package versions used to produce the article.
+- **Supplementary file:** `Supplementary_Information.pdf` contains the additional figures generated by the script (threshold-certificate scatter plots and final ROC curves for every dataset–model combination) that are excluded from the main manuscript for brevity.
 
-The analytical outputs, summary CSV tables, and raw image files for the generated figures are not included in this repository. They will be generated locally in an outputs/ directory when you run the script.
+### What is not included
 
+The output tables and figure files are not stored in this repository. They are generated locally in an `outputs/` directory when the script is run.
+
+## Data Processing
+
+The CSV files in this repository are the processed analysis files. Starting from the original public downloads (see Data Sources), they were built as follows; in every file the final column is the binary target.
+
+| Dataset | Processing | Final file |
+|---|---|---|
+| PDAC (`pdac.csv`) | Source: the public urinary-biomarker data of Debernardi et al. (2020), 590 samples (183 healthy controls, 208 benign hepatobiliary disease, 199 PDAC). **Positive class:** PDAC (1). **Negative class:** healthy controls and benign hepatobiliary disease merged (0), i.e. PDAC versus non-PDAC. **Features (8):** age, sex (coded 0/1), plasma CA19-9, creatinine, LYVE1, REG1B, TFF1, REG1A. **Removed fields:** sample identifiers, cohort and sample-origin fields, cancer stage and benign-diagnosis subtype (stage and subtype are defined within one class only and would leak the label). **Exclusions:** plasma CA19-9 and REG1A were not measured in all cohorts; records without the biomarker panel required for the analysis were excluded, leaving 209 records. No imputation was attempted, because this missingness is cohort-dependent by design rather than random. REG1A values recorded as zero in the source data (7 records) are retained as reported. | 209 records; the complete-case filter of the script removes one further PDAC record without a plasma CA19-9 value, giving 208 records (134 PDAC, 74 non-PDAC). |
+| Credit card default (`credit_card.csv`) | Identifier field removed; target: default payment next month (yes = 1). | 30,000 records, 23 features. |
+| Electrical grid (`electrical_grid.csv`) | Continuous stability variable removed (it defines the label); balance feature `p1` removed (deterministically related to the other power variables); target: unstable = 1. | 10,000 records, 11 features. |
+| Machine failure, AI4I 2020 (`machine_failure.csv`) | Identifiers (`UDI`, `Product ID`) and the five failure-mode indicators (TWF, HDF, PWF, OSF, RNF) removed to avoid target leakage; `Type` one-hot encoded; target: `Machine failure`. | 10,000 records, 8 features. |
+| Banknote authentication (`banknotes.csv`) | The four continuous wavelet-based features retained; target: forged = 1. | 1,372 records, 4 features. |
+
+When the script loads a file, it applies a complete-case filter and one-hot encodes any remaining nonnumeric feature columns. The resulting counts are written to `tables/dataset_summary.csv` and correspond to Table 4 of the article.
+
+## Correspondence Between the Article and the Outputs
+
+All tables and figures of the article are produced by the script (file names relative to `outputs/<run_id>/`).
+
+| Article | Output |
+|---|---|
+| Table 1 (local accuracy of the exact/Pinsker ratio) | `tables/local_limit_bands.csv` |
+| Table 2 (illustrative flips) | `tables/illustrative_flips.csv` |
+| Table 4 (datasets) | `tables/dataset_summary.csv` |
+| Table 6 (margin-based versus KL-based description) | `tables/margin_kl_comparison_by_tau.csv` (cell level: `tables/margin_kl_comparison_by_dataset_model_tau.csv`) |
+| Table 7 (sensitivity to the regularisation constant) | `tables/epsilon_sensitivity_by_tau.csv` (cell level: `tables/epsilon_sensitivity_by_dataset_model_tau.csv`) |
+| Table 8 (mean flip incidence by model and threshold) | `tables/mean_flip_incidence_by_model_tau.csv` |
+| Table 9 (flip counts, dispersion and direction) | `tables/flip_counts_dispersion_by_dataset_model_tau.csv` |
+| Table 10 (final performance and stability) | `tables/final_performance_by_dataset_model_tau.csv` |
+| Table 11 (ANN training diagnostics) | `tables/ann_training_diagnostics_summary.csv` (fit level: `tables/ann_training_diagnostics.csv`) |
+| Table 12 (ANN with and without early stopping) | `tables/ann_early_stopping_comparison.csv` |
+| Section 5.8 (training-only calibration) | `tables/calibration_sensitivity.csv` |
+| Figures 1–9 | `figures/fig1_...png` to `figures/fig9_...png` |
+| Supplementary Figures S1–S20 | `figures/supplementary/` |
+
+Tables 3 and 5 contain definitions and model settings only. Section and table numbers refer to the revised manuscript.
 
 ## Outputs
 
-Running the script creates an output directory:
+Running the script creates the directory `outputs/<run_id>/`, where `<run_id>` is a timestamp generated at runtime.
 
-```text
-outputs/<run_id>/
-```
-
-where `<run_id>` is a timestamp generated at runtime.
-
-The main output files are organized as follows:
-
-
-
-| Directory | File	Description |
+| File | Description |
 |---|---|
-| `tables/dataset_summary.csv` |	Overview of dataset dimensions and class balances. |
-| `tables/progressive_mc_results_summary.csv` | 	epetition-level predictive performance and stability summaries. |
-| `tables/theorem_points_long.csv`	| Validation-instance-level step-to-step stability diagnostics, including threshold flips, KL displacement, boundary certificates, and stability ratios. |
-| `tables/progressive_summary_by_dataset_model_tau.csv`	| Aggregated progressive results by dataset, model, threshold, and training size, used for progressive analyses and plots. |
-| `tables/overall_stability_by_dataset_model_tau.csv`	| Overall stability statistics, including flip counts, flip incidence, theorem-violation counts, and stability/boundary ratios. |
-| `tables/final_performance_by_dataset_model_tau.csv`	| Final predictive performance at the largest training size, combined with overall stability measures.|
-| `figures/`	| Main manuscript-ready figures (Figures 1 through 8). |
-| `figures/supplementary/`	| Supplementary figures generated by the analysis scripts. These image files are also compiled into Supplementary_Information.pdf for convenience. |
-
+| `run_info.json` | Settings, package versions, machine and runtimes of the run. |
+| `tables/dataset_summary.csv` | Dataset dimensions and class balance. |
+| `tables/progressive_mc_results_summary.csv` | Repetition-level predictive performance and stability summaries. |
+| `tables/theorem_points_long.csv` | Validation-instance step-to-step diagnostics (threshold flips, KL displacement, boundaries and ratios). |
+| `tables/progressive_summary_by_dataset_model_tau.csv` | Results aggregated by dataset, model, threshold and training size. |
+| `tables/overall_stability_by_dataset_model_tau.csv` | Flip counts, flip incidence, violation counts and boundary ratios. |
+| `tables/final_performance_by_dataset_model_tau.csv` | Final-size predictive performance combined with overall stability. |
+| `tables/flip_counts_dispersion_by_dataset_model_tau.csv` | Comparisons, flips, mean ± SD and 95% interval over repetitions, final-transition incidence, corrective and error-introducing flips. |
+| `tables/epsilon_sensitivity_by_dataset_model_tau.csv`, `tables/epsilon_sensitivity_by_tau.csv` | Boundary-coincident flips and sensitivity of median ratios to the regularisation constant. |
+| `tables/margin_kl_comparison_by_dataset_model_tau.csv`, `tables/margin_kl_comparison_by_tau.csv` | Absolute shift, margin-normalised shift $t$, factor $\Phi$ and Spearman correlations. |
+| `tables/local_limit_bands.csv`, `tables/local_limit_band_flips_by_dataset_model.csv` | Accuracy ranges of the local limit of the exact/Pinsker ratio and share of flips inside them. |
+| `tables/ann_training_diagnostics.csv`, `tables/ann_training_diagnostics_summary.csv` | ANN iterations, best epoch, internal early-stopping split composition, warnings and spread of predictions. |
+| `tables/ann_early_stopping_comparison.csv` | ANN flip incidence and AUROC with and without early stopping. |
+| `tables/calibration_sensitivity.csv` | Flip incidence, AUROC and Brier score after training-only calibration (dataset–model level). |
+| `tables/performance_by_training_size.csv` | AUROC, AP, Brier score and accuracy by training size. |
+| `tables/mean_flip_incidence_by_model_tau.csv` | Unweighted mean flip incidence over the datasets, by model and threshold. |
+| `tables/illustrative_flips.csv` | Worked examples of the decomposition of the exact-boundary ratio into margin-normalised shift and factor $\Phi$. |
+| `tables/key_results_summary.txt` | Readable summary of the key numbers of the run. |
+| `figures/` | Manuscript figures (Figures 1–9). |
+| `figures/supplementary/` | Supplementary figures (also compiled in `Supplementary_Information.pdf`). |
 
 ## Interpretation of Diagnostics
-The key empirical quantities found in `theorem_points_long.csv` are:
 
+Key columns of `theorem_points_long.csv`:
 
-| Variable |	Meaning |
+| Variable | Meaning |
 |---|---|
-| d_step |	Stepwise Bernoulli KL displacement. |
-| c_exact |	Exact Bernoulli threshold boundary cost. |
-| c_pinsker	| Conservative Pinsker threshold certificate. |
-| rho_exact	| Exact boundary ratio (ig_step / c_exact). |
-| rho_pinsker	| Pinsker boundary ratio (d_step / c_pinsker). |
-| flip |	Indicator that the threshold decision changed between successive training sizes. |
-| violates_exact	| Numerical implementation check; must be 0 for all flipped points.
+| `d_step` | Stepwise Bernoulli KL displacement. |
+| `c_exact` | Exact Bernoulli threshold boundary. |
+| `c_pinsker` | Pinsker threshold certificate. |
+| `rho_exact` | Exact-boundary ratio, `d_step / max(c_exact, 1e-12)`. |
+| `rho_pinsker` | Pinsker-boundary ratio, `d_step / max(c_pinsker, 1e-12)`. |
+| `boundary_ratio` | `c_exact / max(c_pinsker, 1e-12)`. |
+| `flip` | Indicator that the threshold decision changed between successive training sizes. |
+| `violates_exact`, `violates_pinsker` | Implementation checks; must be 0 for all flipped points. |
 
+## Reproducing the Figures and Output Tables
 
-
-
-## Reproducing the Figures and output csv files
-
-### 1. Install Dependencies
-
-Install the required Python packages:
+### 1. Install dependencies
 
 ```bash
-pip install numpy pandas matplotlib seaborn scikit-learn xgboost
+pip install -r requirements.txt
 ```
 
-### 2. Place the Data Files
+### 2. Place the data files
 
-Ensure the dataset CSV files and the Python script are in the same working directory.
+Keep the five CSV files and the script in the same working directory, or point the script to another folder with `--data-dir`.
 
-
-### 3. Run the Script
+### 3. Run the script
 
 ```bash
 python generate_multidomain_stability_figures.py
 ```
 
+The default settings reproduce the article. Optional arguments:
 
+| Argument | Effect |
+|---|---|
+| `--data-dir PATH` | Folder containing the CSV files (default: current folder). |
+| `--output-dir PATH` | Root folder for outputs (default: `outputs`). |
+| `--datasets NAME ...` | Run a subset of `pdac credit_card electrical_grid machine_failure banknotes`. |
+| `--repetitions N` | Number of repetitions (default: 20). |
+| `--no-calibration` | Skip the training-only calibration analysis. |
+| `--no-ann-no-es` | Skip the ANN refitted without early stopping. |
+
+The calibration analysis fits three additional models for every training prefix, so a full run takes considerably longer than the main experiment alone. To reproduce only the main results quickly, use `--no-calibration --no-ann-no-es`; these options do not change the main results, because the additional analyses use separate model objects with the same seeds.
 
 ## Reproducibility Notes
 
-- The global seed is fixed at `42`.
-- Each Monte Carlo repetition uses the repetition index as the random state.
-- Feature scaling is fitted on the training pool only and then applied to the validation set.
-- The same fitted scaler is used for all nested training prefixes within a repetition.
+- The global seed is fixed at `42` (dataset permutation seed `42` plus the dataset index).
+- Each repetition uses the repetition index as the random state for the split, the class-aware prefix ordering and all models.
+- Feature scaling is fitted on the training pool only and then applied to the validation set; the same fitted scaler is used for all nested training prefixes within a repetition.
 - Predicted probabilities are clipped to `[1e-12, 1 - 1e-12]` before KL calculations.
 - Inequality checks use numerical tolerance `1e-10`.
+- The article was produced with the package versions in `requirements.txt`. Other XGBoost versions can change the XGBoost results in the third decimal place.
 
-## Data Source
+## Data Sources
+
 The data derive from publicly released datasets. Users of this code and data should cite the original source studies and repositories:
 
 1. **PDAC:** Debernardi, S., et al. (2020). A combination of urinary biomarker panel and PancRISK score for earlier detection of pancreatic cancer: A case-control study. PLOS Medicine, 17(12), e1003489. DOI: 10.1371/journal.pmed.1003489
@@ -146,8 +198,7 @@ The analysis code, including `generate_multidomain_stability_figures.py`, is rel
 
 ### Data
 
-The preprocessed data files are released under the Creative Commons Attribution 4.0 International License (CC BY 4.0), unless otherwise stated by their original authors.  See [`LICENSE-DATA`](LICENSE-DATA).
-
+The preprocessed data files are released under the Creative Commons Attribution 4.0 International License (CC BY 4.0), unless otherwise stated by their original authors. See [`LICENSE-DATA`](LICENSE-DATA).
 
 ## Citation
 
@@ -157,5 +208,4 @@ If you use this repository, please cite the manuscript:
 Christakis, N., and Drikakis, D. (2026)
 Exact Kullback–Leibler Boundaries for Threshold-Decision Stability in Probabilistic Classifiers
 Submitted to: Mathematics
-```
 ```
